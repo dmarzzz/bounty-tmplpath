@@ -65,9 +65,23 @@ class FileSystemLoader(BaseLoader):
     def __init__(self, searchpath, encoding="utf-8", followlinks=False):
         if isinstance(searchpath, (str, os.PathLike)):
             searchpath = [searchpath]
-        self.searchpath = [os.fspath(path) for path in searchpath]
+        self.searchpath = [self._expand(path) for path in searchpath]
         self.encoding = encoding
         self.followlinks = followlinks
+        
+    @staticmethod
+    def _expand(path):
+        """Expand one search path once: env vars, then a leading ``~``.
+
+        ``os.PathLike`` entries are converted to ``str`` first. A variable
+        that is not set is left as written, and a ``~`` that is not at the
+        start is unchanged, as ``expandvars``/``expanduser`` do.
+        """
+        if isinstance(path, os.PathLike):
+            path = os.fspath(path)
+        path = os.path.expandvars(path)
+        path = os.path.expanduser(path)
+        return path
 
     def get_source(self, template):
         segments = split_template_path(template)
