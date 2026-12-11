@@ -65,7 +65,9 @@ class FileSystemLoader(BaseLoader):
     def __init__(self, searchpath, encoding="utf-8", followlinks=False):
         if isinstance(searchpath, (str, os.PathLike)):
             searchpath = [searchpath]
-        self.searchpath = [os.fspath(path) for path in searchpath]
+        self.searchpath = [
+            os.path.expanduser(os.path.expandvars(os.fspath(path))) for path in searchpath
+        ]
         self.encoding = encoding
         self.followlinks = followlinks
 
