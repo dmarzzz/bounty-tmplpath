@@ -7,6 +7,7 @@ from .loaders import (
     DictLoader,
     FileSystemLoader,
     TemplateNotFound,
+    normalize_template_name,
     split_template_path,
 )
 
@@ -18,6 +19,7 @@ __all__ = [
     "DictLoader",
     "FileSystemLoader",
     "TemplateNotFound",
+    "normalize_template_name",
     "render",
     "split_template_path",
 ]
