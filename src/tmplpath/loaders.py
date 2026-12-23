@@ -31,6 +31,29 @@ def split_template_path(template):
     return segments
 
 
+def normalize_template_name(template):
+    """Resolve a template name to its clean form: empty segments and ``.`` are
+    dropped, ``..`` removes the previous segment. A name that would climb out
+    of the search path, or that has nothing left, raises :class:`TemplateNotFound`.
+    """
+    segments = []
+    for segment in template.split("/"):
+        if segment in ("", "."):
+            continue
+        if segment == "..":
+            if not segments:
+                raise TemplateNotFound(template)
+            segments.pop()
+            continue
+        has_separator = os.sep in segment or (os.altsep and os.altsep in segment)
+        if has_separator:
+            raise TemplateNotFound(template)
+        segments.append(segment)
+    if not segments:
+        raise TemplateNotFound(template)
+    return "/".join(segments)
+
+
 class BaseLoader:
     """Interface every loader implements."""
 
@@ -70,7 +93,7 @@ class FileSystemLoader(BaseLoader):
         self.followlinks = followlinks
 
     def get_source(self, template):
-        segments = split_template_path(template)
+        segments = normalize_template_name(template).split("/")
         for root in self.searchpath:
             filename = os.path.join(root, *segments)
             if os.path.isfile(filename):
