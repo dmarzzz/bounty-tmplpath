@@ -62,16 +62,21 @@ class FileSystemLoader(BaseLoader):
         loader = FileSystemLoader(["site/templates", "shared/templates"])
     """
 
-    def __init__(self, searchpath, encoding="utf-8", followlinks=False):
+    def __init__(self, searchpath, encoding="utf-8", followlinks=False, fallback_searchpath=None):
         if isinstance(searchpath, (str, os.PathLike)):
             searchpath = [searchpath]
         self.searchpath = [os.fspath(path) for path in searchpath]
+        if fallback_searchpath is None:
+            fallback_searchpath = []
+        elif isinstance(fallback_searchpath, (str, os.PathLike)):
+            fallback_searchpath = [fallback_searchpath]
+        self.fallback_searchpath = [os.fspath(path) for path in fallback_searchpath]
         self.encoding = encoding
         self.followlinks = followlinks
 
     def get_source(self, template):
         segments = split_template_path(template)
-        for root in self.searchpath:
+        for root in self.searchpath + self.fallback_searchpath:
             filename = os.path.join(root, *segments)
             if os.path.isfile(filename):
                 break
@@ -92,7 +97,7 @@ class FileSystemLoader(BaseLoader):
 
     def list_templates(self):
         found = set()
-        for root in self.searchpath:
+        for root in self.searchpath + self.fallback_searchpath:
             for dirpath, _, filenames in os.walk(root, followlinks=self.followlinks):
                 for filename in filenames:
                     relative = os.path.relpath(os.path.join(dirpath, filename), root)
