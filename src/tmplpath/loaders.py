@@ -52,6 +52,27 @@ class BaseLoader:
         return self.get_source(template)[0]
 
 
+def _prioritized(entries):
+    """Paths from search-path entries, highest priority first.
+
+    An entry is a path or a ``(path, priority)`` pair; a plain path has
+    priority 0. Entries with the same priority keep the order they were given.
+    """
+    items = []
+    for index, entry in enumerate(entries):
+        if isinstance(entry, tuple):
+            if len(entry) != 2:
+                raise TypeError("search path entries are paths or (path, priority) pairs")
+            path, priority = entry
+            if not isinstance(priority, int) or isinstance(priority, bool):
+                raise TypeError("search path priority must be an int: %r" % (priority,))
+        else:
+            path, priority = entry, 0
+        items.append((os.fspath(path), priority, index))
+    items.sort(key=lambda item: (-item[1], item[2]))
+    return [path for path, _, _ in items]
+
+
 class FileSystemLoader(BaseLoader):
     """Load templates from one or more directories.
 
@@ -65,7 +86,7 @@ class FileSystemLoader(BaseLoader):
     def __init__(self, searchpath, encoding="utf-8", followlinks=False):
         if isinstance(searchpath, (str, os.PathLike)):
             searchpath = [searchpath]
-        self.searchpath = [os.fspath(path) for path in searchpath]
+        self.searchpath = _prioritized(searchpath)
         self.encoding = encoding
         self.followlinks = followlinks
 
