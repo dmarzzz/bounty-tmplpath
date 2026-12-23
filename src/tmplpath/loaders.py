@@ -14,12 +14,29 @@ class TemplateNotFound(LookupError):
         self.name = name
 
 
+def validate_template_name(name):
+    """Refuse a name that cannot be a template name: it must be a non-empty
+    string without control characters, not starting with a separator and not
+    an absolute drive path. Raises :class:`TemplateNotFound` with the name.
+    """
+    if not isinstance(name, str) or not name:
+        raise TemplateNotFound(name)
+    if name[0] in ("/", "\\"):
+        raise TemplateNotFound(name)
+    if len(name) > 1 and name[1] == ":" and name[0].isalpha():
+        raise TemplateNotFound(name)
+    for char in name:
+        if ord(char) < 0x20 or ord(char) == 0x7F:
+            raise TemplateNotFound(name)
+
+
 def split_template_path(template):
     """Split a template name into path segments that are safe to join onto
     a search path. Empty segments and ``.`` are dropped. A segment that could
     leave the search path (``..``, or one containing an OS separator) raises
     :class:`TemplateNotFound`.
     """
+    validate_template_name(template)
     segments = []
     for segment in template.split("/"):
         if segment in ("", "."):
@@ -107,6 +124,7 @@ class DictLoader(BaseLoader):
         self.mapping = mapping
 
     def get_source(self, template):
+        validate_template_name(template)
         if template not in self.mapping:
             raise TemplateNotFound(template)
         source = self.mapping[template]

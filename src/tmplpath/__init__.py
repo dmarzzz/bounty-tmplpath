@@ -8,6 +8,7 @@ from .loaders import (
     FileSystemLoader,
     TemplateNotFound,
     split_template_path,
+    validate_template_name,
 )
 
 __version__ = "0.1.0"
@@ -20,6 +21,7 @@ __all__ = [
     "TemplateNotFound",
     "render",
     "split_template_path",
+    "validate_template_name",
 ]
 
 
