@@ -3,7 +3,9 @@
 A loader maps a template name such as ``"mail/welcome.txt"`` to its source
 text. Names always use ``/`` as the separator, whatever the operating system.
 """
+import fnmatch
 import os
+import re
 
 
 class TemplateNotFound(LookupError):
@@ -33,6 +35,40 @@ def split_template_path(template):
 
 class BaseLoader:
     """Interface every loader implements."""
+
+    def _rules(self):
+        # Created on first use: subclasses may skip BaseLoader.__init__
+        rules = self.__dict__.get("_filters")
+        if rules is None:
+            rules = self._filters = []
+        return rules
+
+    def add_filter(self, rule):
+        """Hide listed templates matching ``rule``: a glob string, a compiled
+        regex (searched) or a callable taking the name. Any rule hides.
+        """
+        if not (isinstance(rule, str) or isinstance(rule, re.Pattern) or callable(rule)):
+            raise TypeError("filter rules are glob strings, compiled regexes or callables")
+        self._rules().append(rule)
+
+    def clear_filters(self):
+        """Remove every listing filter."""
+        self._rules().clear()
+
+    def _hidden(self, name):
+        for rule in self._rules():
+            if isinstance(rule, str):
+                if fnmatch.fnmatchcase(name, rule):
+                    return True
+            elif isinstance(rule, re.Pattern):
+                if rule.search(name):
+                    return True
+            elif rule(name):
+                return True
+        return False
+
+    def _visible(self, names):
+        return [name for name in names if not self._hidden(name)]
 
     def get_source(self, template):
         """Return ``(source, filename, uptodate)`` for ``template``.
@@ -97,7 +133,7 @@ class FileSystemLoader(BaseLoader):
                 for filename in filenames:
                     relative = os.path.relpath(os.path.join(dirpath, filename), root)
                     found.add(relative.replace(os.sep, "/"))
-        return sorted(found)
+        return self._visible(sorted(found))
 
 
 class DictLoader(BaseLoader):
@@ -113,7 +149,7 @@ class DictLoader(BaseLoader):
         return source, None, lambda: source == self.mapping.get(template)
 
     def list_templates(self):
-        return sorted(self.mapping)
+        return self._visible(sorted(self.mapping))
 
 
 class ChoiceLoader(BaseLoader):
@@ -134,4 +170,4 @@ class ChoiceLoader(BaseLoader):
         found = set()
         for loader in self.loaders:
             found.update(loader.list_templates())
-        return sorted(found)
+        return self._visible(sorted(found))
